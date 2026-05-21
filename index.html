@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Orchestration Dashboard</title>
+  <style>
+    /* === DESIGN TOKENS (T1에서 채움) === */
+    :root {
+      --color-bg: #f5f5f5;
+      --color-surface: #ffffff;
+      --color-border: #e0e0e0;
+      --color-text: #1a1a1a;
+      --color-text-muted: #888888;
+      --color-accent: #4f46e5;
+      --color-success: #16a34a;
+      --color-error: #dc2626;
+      --color-warning: #d97706;
+      --color-idle: #6b7280;
+      --color-running: #2563eb;
+      --color-done: #16a34a;
+      --color-failed: #dc2626;
+      --color-pending: #d97706;
+      --radius: 8px;
+      --spacing-sm: 8px;
+      --spacing-md: 16px;
+      --spacing-lg: 24px;
+      --font-size-sm: 0.75rem;
+      --font-size-base: 0.875rem;
+      --font-size-lg: 1rem;
+    }
+
+    /* === BASE LAYOUT === */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 24px;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { flex: 1; font-size: 1.2rem; }
+    header button {
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    header button:hover { background: #f0f0f0; }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 16px;
+      padding: 16px;
+    }
+    .dashboard-grid section {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      min-height: 200px;
+    }
+    .dashboard-grid section h2 {
+      font-size: 1rem;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eee;
+    }
+
+    /* === SHORTCUT HELP OVERLAY (T11에서 채움) === */
+    #shortcut-help {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 24px;
+      z-index: 1000;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+      min-width: 280px;
+    }
+
+    /* === AGENT CARDS === */
+    .agent-cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .agent-card {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      padding: var(--spacing-sm);
+      cursor: pointer;
+      transition: box-shadow 0.15s;
+    }
+    .agent-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .agent-card__header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .agent-name { font-weight: 600; font-size: var(--font-size-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
+    .agent-role { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: 4px; }
+    .agent-last-run { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+    .status-badge {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .status--idle { background: #f3f4f6; color: var(--color-idle); }
+    .status--running { background: #dbeafe; color: var(--color-running); }
+    .status--error { background: #fee2e2; color: var(--color-error); }
+    .status--done { background: #dcfce7; color: var(--color-done); }
+    .status--failed { background: #fee2e2; color: var(--color-failed); }
+    .status--pending { background: #fef3c7; color: var(--color-pending); }
+    .status--in-progress { background: #dbeafe; color: var(--color-running); }
+
+    /* === TASK LIST === */
+    .task-controls {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .task-controls input {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-size: var(--font-size-base);
+    }
+    .task-controls select {
+      padding: 6px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-size: var(--font-size-sm);
+      background: var(--color-surface);
+    }
+    .task-controls button {
+      padding: 6px 12px;
+      background: var(--color-accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: var(--font-size-sm);
+    }
+    .task-controls button:hover { opacity: 0.85; }
+    .task-list { display: flex; flex-direction: column; gap: 6px; }
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-size: var(--font-size-base);
+    }
+    .task-title { flex: 1; }
+    .task-agent { font-size: var(--font-size-sm); color: var(--color-text-muted); min-width: 80px; }
+    .task-delete {
+      background: none;
+      border: none;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 0 4px;
+      line-height: 1;
+    }
+    .task-delete:hover { color: var(--color-error); }
+    .task-empty { color: var(--color-text-muted); font-size: var(--font-size-sm); text-align: center; padding: 20px; }
+
+    /* === LOG PANEL === */
+    #log-list {
+      height: 160px;
+      overflow-y: auto;
+      background: #1a1a2e;
+      color: #a8b2c0;
+      border-radius: var(--radius);
+      padding: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.75rem;
+      margin-bottom: 8px;
+    }
+    .log-entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .log-timestamp { color: #6b7280; margin-right: 6px; }
+    .log-agent { color: #60a5fa; margin-right: 6px; font-weight: 600; }
+    .log-message { color: #d1d5db; }
+    .log-input-area { display: flex; gap: 6px; }
+    .log-input-area input {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-size: var(--font-size-sm);
+    }
+    .log-input-area button {
+      padding: 6px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      cursor: pointer;
+      font-size: var(--font-size-sm);
+    }
+    .log-input-area button:hover { background: var(--color-bg); }
+
+    /* === STRATEGY === */
+    .strategy-list { display: flex; flex-direction: column; gap: 8px; }
+    .strategy-card {
+      border: 2px solid var(--color-border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .strategy-card:hover { border-color: var(--color-accent); }
+    .strategy-card.selected { border-color: var(--color-accent); background: #eef2ff; }
+    .strategy-card label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .strategy-card input[type="radio"] { accent-color: var(--color-accent); }
+    .strategy-name { font-weight: 600; font-size: var(--font-size-base); }
+    .strategy-desc { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-top: 4px; margin-left: 24px; }
+
+    /* === DARK MODE === */
+    html.dark {
+      --color-bg: #0f172a;
+      --color-surface: #1e293b;
+      --color-border: #334155;
+      --color-text: #e2e8f0;
+      --color-text-muted: #94a3b8;
+      --color-accent: #818cf8;
+    }
+    html.dark body { background: var(--color-bg); color: var(--color-text); }
+    html.dark header { background: var(--color-surface); border-color: var(--color-border); }
+    html.dark header button { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
+    html.dark .dashboard-grid section { background: var(--color-surface); border-color: var(--color-border); }
+    html.dark .agent-card { background: var(--color-bg); border-color: var(--color-border); }
+    html.dark .task-item { background: var(--color-bg); border-color: var(--color-border); }
+    html.dark .task-controls input, html.dark .task-controls select { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
+    html.dark .strategy-card { border-color: var(--color-border); }
+    html.dark .strategy-card.selected { background: #1e1b4b; }
+    html.dark #shortcut-help { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
+
+    /* === PERFORMANCE BADGES === */
+    .agent-metrics { display: flex; gap: 4px; margin-top: 4px; }
+    .metric-badge {
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .metric--high { background: #dcfce7; color: #16a34a; }
+    .metric--mid { background: #fef3c7; color: #d97706; }
+    .metric--low { background: #fee2e2; color: #dc2626; }
+    .metric--speed { background: #e0e7ff; color: #4f46e5; }
+
+    /* === TOPOLOGY === */
+    #topology {
+      grid-column: 1 / -1;
+      background: var(--color-surface, #fff);
+      border: 1px solid var(--color-border, #e0e0e0);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    #topology h2 {
+      font-size: 1rem;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eee;
+    }
+    #topology svg { width: 100%; max-height: 260px; display: block; }
+
+    /* === TIMELINE === */
+    #timeline {
+      grid-column: 1 / -1;
+      background: var(--color-surface, #fff);
+      border: 1px solid var(--color-border, #e0e0e0);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    #timeline h2 {
+      font-size: 1rem;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eee;
+    }
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .timeline-label { font-size: 0.75rem; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .timeline-track { position: relative; height: 20px; background: #f3f4f6; border-radius: 4px; overflow: hidden; }
+    .timeline-bar {
+      position: absolute;
+      top: 0; height: 100%;
+      border-radius: 4px;
+      min-width: 4px;
+    }
+    .timeline-bar.status--done { background: var(--color-done, #16a34a); }
+    .timeline-bar.status--in-progress { background: var(--color-running, #2563eb); }
+    .timeline-bar.status--pending { background: var(--color-pending, #d97706); }
+    .timeline-bar.status--failed { background: var(--color-failed, #dc2626); }
+
+    /* === SHORTCUT HELP === */
+    #shortcut-help h3 { margin-bottom: 12px; font-size: 1rem; }
+    .shortcut-list { list-style: none; }
+    .shortcut-list li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; font-size: 0.875rem; }
+    .shortcut-key { font-family: monospace; background: #f3f4f6; border: 1px solid #ddd; border-radius: 4px; padding: 1px 6px; font-size: 0.8rem; }
+    #shortcut-close { margin-top: 12px; width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 6px; background: #f9f9f9; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤖 Agent Orchestration Dashboard</h1>
+  <button id="theme-toggle">🌙 다크</button>
+  <button id="shortcut-help-btn">? 도움말</button>
+</header>
+
+<div id="shortcut-help" style="display:none">
+  <!-- T11에서 단축키 목록 채움 -->
+</div>
+
+<main class="dashboard-grid">
+  <section id="agent-cards">
+    <!-- AGENT CARDS SECTION -->
+    <h2>🤖 에이전트 현황</h2>
+  </section>
+
+  <section id="task-list">
+    <!-- TASK LIST SECTION -->
+    <h2>📋 작업 목록</h2>
+  </section>
+
+  <section id="log-panel">
+    <!-- LOG PANEL SECTION -->
+    <h2>📝 실행 로그</h2>
+  </section>
+
+  <section id="strategy">
+    <!-- STRATEGY SECTION -->
+    <h2>🧠 모델 사용 전략</h2>
+  </section>
+</main>
+
+<section id="topology">
+  <!-- TOPOLOGY SECTION -->
+  <h2>🔗 에이전트 토폴로지</h2>
+</section>
+
+<section id="timeline">
+  <!-- TIMELINE SECTION -->
+  <h2>📅 작업 타임라인</h2>
+</section>
+
+<script>
+  // === MOCK DATA (T1에서 채움) ===
+  const MOCK_AGENTS = [
+    { id: 'planner', name: 'Planner', role: '제품 전략가', status: 'idle', lastRun: '2분 전', successRate: 95, avgMs: 320 },
+    { id: 'orchestrator', name: 'Orchestrator', role: '오케스트레이터', status: 'running', lastRun: '방금', successRate: 88, avgMs: 145 },
+    { id: 'designer', name: 'Designer', role: '디자이너', status: 'idle', lastRun: '15분 전', successRate: 92, avgMs: 480 },
+    { id: 'developer', name: 'Developer', role: '개발자', status: 'running', lastRun: '1분 전', successRate: 85, avgMs: 620 },
+    { id: 'code-reviewer', name: 'Code Reviewer', role: '코드 리뷰어', status: 'idle', lastRun: '8분 전', successRate: 97, avgMs: 210 },
+    { id: 'verifier', name: 'Verifier', role: '검증자(QA)', status: 'error', lastRun: '3분 전', successRate: 78, avgMs: 890 },
+    { id: 'security-auditor', name: 'Security Auditor', role: '보안 감사', status: 'idle', lastRun: '30분 전', successRate: 99, avgMs: 155 },
+    { id: 'observer', name: 'Observer', role: '운영 관찰자', status: 'idle', lastRun: '5분 전', successRate: 100, avgMs: 98 }
+  ];
+
+  const MOCK_TASKS = [
+    { id: 't1', title: 'PRD 작성 및 요구사항 정의', status: 'done', agentId: 'planner', startTime: '09:00', endTime: '09:20' },
+    { id: 't2', title: '에이전트 실행 순서 계획', status: 'done', agentId: 'orchestrator', startTime: '09:20', endTime: '09:35' },
+    { id: 't3', title: 'UI 컴포넌트 설계', status: 'in-progress', agentId: 'designer', startTime: '09:35', endTime: null },
+    { id: 't4', title: '대시보드 HTML 구현', status: 'in-progress', agentId: 'developer', startTime: '09:40', endTime: null },
+    { id: 't5', title: '코드 리뷰 및 피드백', status: 'pending', agentId: 'code-reviewer', startTime: null, endTime: null },
+    { id: 't6', title: '보안 취약점 스캔', status: 'pending', agentId: 'security-auditor', startTime: null, endTime: null }
+  ];
+
+  const MOCK_LOGS = [
+    { timestamp: '2026-05-21T09:00:00.000Z', agent: 'orchestrator', message: '워크플로우 초기화 완료. 에이전트 8개 등록됨.' },
+    { timestamp: '2026-05-21T09:05:23.000Z', agent: 'planner', message: 'PRD 초안 작성 시작. 목표: 멀티에이전트 대시보드.' },
+    { timestamp: '2026-05-21T09:12:45.000Z', agent: 'planner', message: 'PRD 완료. 수락 조건 12개 정의됨.' },
+    { timestamp: '2026-05-21T09:20:01.000Z', agent: 'orchestrator', message: '태스크 분해 완료. Wave 1~4 병렬 실행 계획 수립.' },
+    { timestamp: '2026-05-21T09:35:17.000Z', agent: 'designer', message: '컴포넌트 설계 진행 중. 4개 패널 레이아웃 확정.' }
+  ];
+
+  const MOCK_STRATEGIES = [
+    { id: 'committee', name: '위원회형', description: '모든 에이전트가 동등하게 투표하여 결정. 합의 기반 의사결정.', selected: false },
+    { id: 'leader', name: '리더형', description: '오케스트레이터가 방향을 결정하고 하위 에이전트에 지시.', selected: true },
+    { id: 'routing', name: '전문가 라우팅형', description: '태스크 유형에 따라 적합한 전문 에이전트로 자동 라우팅.', selected: false }
+  ];
+
+  const MOCK_TOPOLOGY = [
+    { from: 'planner', to: 'orchestrator' },
+    { from: 'orchestrator', to: 'designer' },
+    { from: 'orchestrator', to: 'developer' },
+    { from: 'orchestrator', to: 'security-auditor' },
+    { from: 'developer', to: 'code-reviewer' },
+    { from: 'code-reviewer', to: 'verifier' },
+    { from: 'verifier', to: 'observer' }
+  ];
+
+  // === RENDER FUNCTIONS (T2-T5에서 채움) ===
+  function renderAgentCards() {
+    const container = document.getElementById('agent-cards');
+    const grid = document.createElement('div');
+    grid.className = 'agent-cards-grid';
+    MOCK_AGENTS.forEach(function(agent) {
+      const card = document.createElement('div');
+      card.className = 'agent-card';
+      card.dataset.agentId = agent.id;
+      card.innerHTML =
+        '<div class="agent-card__header">' +
+          '<span class="agent-name">' + agent.name + '</span>' +
+          '<span class="status-badge status--' + agent.status + '">' + agent.status + '</span>' +
+        '</div>' +
+        '<div class="agent-role">' + agent.role + '</div>' +
+        '<div class="agent-last-run">마지막 실행: ' + agent.lastRun + '</div>';
+      grid.appendChild(card);
+    });
+    const h2 = container.querySelector('h2');
+    if (h2 && h2.nextSibling) {
+      container.insertBefore(grid, h2.nextSibling);
+    } else {
+      container.appendChild(grid);
+    }
+  }
+
+  function renderTaskList() {
+    const container = document.getElementById('task-list');
+    const h2 = container.querySelector('h2');
+
+    const controls = document.createElement('div');
+    controls.className = 'task-controls';
+    const agentOptions = MOCK_AGENTS.map(function(a) {
+      return '<option value="' + a.id + '">' + a.name + '</option>';
+    }).join('');
+    controls.innerHTML =
+      '<input id="task-input" placeholder="새 작업 입력...">' +
+      '<select id="task-agent-select">' + agentOptions + '</select>' +
+      '<button id="task-add">추가</button>';
+
+    const list = document.createElement('div');
+    list.className = 'task-list';
+    list.id = 'task-list-body';
+
+    if (h2 && h2.nextSibling) {
+      container.insertBefore(controls, h2.nextSibling);
+      container.insertBefore(list, controls.nextSibling);
+    } else {
+      container.appendChild(controls);
+      container.appendChild(list);
+    }
+    renderTaskItems();
+  }
+
+  function renderTaskItems() {
+    const list = document.getElementById('task-list-body');
+    if (!list) return;
+    list.innerHTML = '';
+    if (MOCK_TASKS.length === 0) {
+      list.innerHTML = '<div class="task-empty">등록된 작업이 없습니다</div>';
+      return;
+    }
+    MOCK_TASKS.forEach(function(task) {
+      const item = document.createElement('div');
+      item.className = 'task-item';
+      item.dataset.taskId = task.id;
+      item.innerHTML =
+        '<span class="task-title">' + task.title + '</span>' +
+        '<span class="status-badge status--' + task.status + '">' + task.status + '</span>' +
+        '<span class="task-agent">' + task.agentId + '</span>' +
+        '<button class="task-delete" data-task-id="' + task.id + '">×</button>';
+      list.appendChild(item);
+    });
+  }
+
+  function renderLogs() {
+    const container = document.getElementById('log-panel');
+    const h2 = container.querySelector('h2');
+
+    const logList = document.createElement('div');
+    logList.id = 'log-list';
+
+    const inputArea = document.createElement('div');
+    inputArea.className = 'log-input-area';
+    inputArea.innerHTML =
+      '<input id="memo-input" placeholder="메모 입력 후 Enter 또는 추가 클릭">' +
+      '<button id="memo-add">추가</button>' +
+      '<button id="log-clear">클리어</button>';
+
+    if (h2 && h2.nextSibling) {
+      container.insertBefore(logList, h2.nextSibling);
+      container.insertBefore(inputArea, logList.nextSibling);
+    } else {
+      container.appendChild(logList);
+      container.appendChild(inputArea);
+    }
+    renderLogItems();
+  }
+
+  function renderLogItems() {
+    const logList = document.getElementById('log-list');
+    if (!logList) return;
+    logList.innerHTML = '';
+    const logs = MOCK_LOGS.slice(-100);
+    logs.forEach(function(log) {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const ts = log.timestamp.substring(11, 19);
+      entry.innerHTML =
+        '<span class="log-timestamp">' + ts + '</span>' +
+        '<span class="log-agent">[' + log.agent + ']</span>' +
+        '<span class="log-message">' + log.message + '</span>';
+      logList.appendChild(entry);
+    });
+    logList.scrollTop = logList.scrollHeight;
+  }
+
+  function renderStrategies() {
+    const container = document.getElementById('strategy');
+    const h2 = container.querySelector('h2');
+    const list = document.createElement('div');
+    list.className = 'strategy-list';
+    MOCK_STRATEGIES.forEach(function(strategy) {
+      const card = document.createElement('div');
+      card.className = 'strategy-card' + (strategy.selected ? ' selected' : '');
+      card.dataset.strategyId = strategy.id;
+      card.innerHTML =
+        '<label>' +
+          '<input type="radio" name="strategy" value="' + strategy.id + '"' + (strategy.selected ? ' checked' : '') + '>' +
+          '<span class="strategy-name">' + strategy.name + '</span>' +
+        '</label>' +
+        '<p class="strategy-desc">' + strategy.description + '</p>';
+      list.appendChild(card);
+    });
+    if (h2 && h2.nextSibling) {
+      container.insertBefore(list, h2.nextSibling);
+    } else {
+      container.appendChild(list);
+    }
+  }
+
+  // === INTERACTIONS ===
+  function initInteractions() {
+    // 에이전트 상태 토글 (이벤트 위임)
+    document.getElementById('agent-cards').addEventListener('click', function(e) {
+      const card = e.target.closest('.agent-card');
+      if (!card) return;
+      const agentId = card.dataset.agentId;
+      const agent = MOCK_AGENTS.find(function(a) { return a.id === agentId; });
+      if (!agent) return;
+      const cycle = ['idle', 'running', 'error'];
+      const idx = cycle.indexOf(agent.status);
+      agent.status = cycle[(idx + 1) % cycle.length];
+      const badge = card.querySelector('.status-badge');
+      badge.className = 'status-badge status--' + agent.status;
+      badge.textContent = agent.status;
+    });
+
+    // 작업 추가
+    function addTask() {
+      const input = document.getElementById('task-input');
+      const select = document.getElementById('task-agent-select');
+      const title = input.value.trim();
+      if (!title) {
+        input.style.borderColor = '#dc2626';
+        setTimeout(function() { input.style.borderColor = ''; }, 1500);
+        return;
+      }
+      const newTask = {
+        id: 'task-' + Date.now(),
+        title: title,
+        status: 'pending',
+        agentId: select.value,
+        startTime: null,
+        endTime: null
+      };
+      MOCK_TASKS.push(newTask);
+      renderTaskItems();
+      input.value = '';
+      input.style.borderColor = '';
+    }
+    document.getElementById('task-add').addEventListener('click', addTask);
+    document.getElementById('task-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') addTask();
+    });
+
+    // 작업 삭제 (이벤트 위임)
+    document.getElementById('task-list').addEventListener('click', function(e) {
+      const btn = e.target.closest('.task-delete');
+      if (!btn) return;
+      const taskId = btn.dataset.taskId;
+      const idx = MOCK_TASKS.findIndex(function(t) { return t.id === taskId; });
+      if (idx !== -1) {
+        MOCK_TASKS.splice(idx, 1);
+        renderTaskItems();
+      }
+    });
+
+    // 메모 추가
+    function addMemo() {
+      const input = document.getElementById('memo-input');
+      const text = input.value.trim();
+      if (!text) return;
+      MOCK_LOGS.push({
+        timestamp: new Date().toISOString(),
+        agent: '사용자 메모',
+        message: text
+      });
+      if (MOCK_LOGS.length > 100) MOCK_LOGS.splice(0, MOCK_LOGS.length - 100);
+      renderLogItems();
+      input.value = '';
+    }
+    document.getElementById('memo-add').addEventListener('click', addMemo);
+    document.getElementById('memo-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') addMemo();
+    });
+
+    // 로그 클리어
+    document.getElementById('log-clear').addEventListener('click', function() {
+      MOCK_LOGS.length = 0;
+      renderLogItems();
+    });
+
+    // 전략 선택 하이라이트
+    document.getElementById('strategy').addEventListener('change', function(e) {
+      if (e.target.name !== 'strategy') return;
+      document.querySelectorAll('.strategy-card').forEach(function(card) {
+        card.classList.remove('selected');
+      });
+      const selected = e.target.closest('.strategy-card');
+      if (selected) selected.classList.add('selected');
+    });
+  }
+
+  // === ENHANCEMENTS ===
+
+  // T7: 다크/라이트 모드
+  function initThemeToggle() {
+    const btn = document.getElementById('theme-toggle');
+    btn.addEventListener('click', function() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      btn.textContent = isDark ? '☀️ 라이트' : '🌙 다크';
+    });
+  }
+
+  // T8: 에이전트 성능 배지 (renderAgentCards 패치)
+  function patchAgentCardsWithBadges() {
+    const container = document.getElementById('agent-cards');
+    MOCK_AGENTS.forEach(function(agent) {
+      const card = container.querySelector('[data-agent-id="' + agent.id + '"]');
+      if (!card) return;
+      const metrics = document.createElement('div');
+      metrics.className = 'agent-metrics';
+      const rate = agent.successRate;
+      const rateClass = rate >= 80 ? 'metric--high' : rate >= 50 ? 'metric--mid' : 'metric--low';
+      metrics.innerHTML =
+        '<span class="metric-badge ' + rateClass + '">' + rate + '%</span>' +
+        '<span class="metric-badge metric--speed">' + agent.avgMs + 'ms</span>';
+      card.appendChild(metrics);
+    });
+  }
+
+  // T9: 토폴로지 SVG
+  function renderTopology() {
+    const container = document.getElementById('topology');
+    const existing = container.querySelector('svg');
+    if (existing) existing.remove();
+
+    const W = 700, H = 220;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+    const defs = document.createElementNS(ns, 'defs');
+    const marker = document.createElementNS(ns, 'marker');
+    marker.setAttribute('id', 'arrow');
+    marker.setAttribute('markerWidth', '8');
+    marker.setAttribute('markerHeight', '6');
+    marker.setAttribute('refX', '8');
+    marker.setAttribute('refY', '3');
+    marker.setAttribute('orient', 'auto');
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', '0 0, 8 3, 0 6');
+    poly.setAttribute('fill', '#94a3b8');
+    marker.appendChild(poly);
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+
+    const cols = 4, rows = 2;
+    const colW = W / cols, rowH = H / rows;
+    const positions = {};
+    MOCK_AGENTS.forEach(function(agent, i) {
+      const col = i % cols, row = Math.floor(i / cols);
+      positions[agent.id] = {
+        x: colW * col + colW / 2,
+        y: rowH * row + rowH / 2
+      };
+    });
+
+    MOCK_TOPOLOGY.forEach(function(edge) {
+      const from = positions[edge.from], to = positions[edge.to];
+      if (!from || !to) return;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', from.x); line.setAttribute('y1', from.y);
+      line.setAttribute('x2', to.x);   line.setAttribute('y2', to.y);
+      line.setAttribute('stroke', '#94a3b8');
+      line.setAttribute('stroke-width', '1.5');
+      line.setAttribute('marker-end', 'url(#arrow)');
+      svg.appendChild(line);
+    });
+
+    MOCK_AGENTS.forEach(function(agent) {
+      const pos = positions[agent.id];
+      const g = document.createElementNS(ns, 'g');
+
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', pos.x); circle.setAttribute('cy', pos.y);
+      circle.setAttribute('r', '22');
+      circle.setAttribute('fill', '#eef2ff');
+      circle.setAttribute('stroke', '#4f46e5');
+      circle.setAttribute('stroke-width', '1.5');
+      g.appendChild(circle);
+
+      const text = document.createElementNS(ns, 'text');
+      text.setAttribute('x', pos.x); text.setAttribute('y', pos.y + 4);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('font-size', '9');
+      text.setAttribute('fill', '#1e293b');
+      text.textContent = agent.name.substring(0, 8);
+      g.appendChild(text);
+
+      svg.appendChild(g);
+    });
+
+    container.appendChild(svg);
+  }
+
+  // T10: 타임라인 간트
+  function renderTimeline() {
+    const container = document.getElementById('timeline');
+    const existing = container.querySelectorAll('.timeline-row');
+    existing.forEach(function(el) { el.remove(); });
+
+    const START = 9 * 60, END = 10 * 60;
+    const RANGE = END - START;
+
+    function timeToMin(str) {
+      if (!str) return null;
+      const parts = str.split(':');
+      return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+    }
+
+    MOCK_TASKS.forEach(function(task) {
+      const row = document.createElement('div');
+      row.className = 'timeline-row';
+
+      const label = document.createElement('span');
+      label.className = 'timeline-label';
+      label.title = task.title + ' (' + task.agentId + ')';
+      label.textContent = task.title.substring(0, 18) + (task.title.length > 18 ? '…' : '');
+
+      const track = document.createElement('div');
+      track.className = 'timeline-track';
+
+      const bar = document.createElement('div');
+      bar.className = 'timeline-bar status--' + task.status;
+
+      const startMin = timeToMin(task.startTime);
+      const endMin = timeToMin(task.endTime) || (startMin ? startMin + 20 : null);
+
+      if (startMin !== null) {
+        const left = Math.max(0, (startMin - START) / RANGE) * 100;
+        const width = endMin ? Math.max(2, (endMin - startMin) / RANGE * 100) : 15;
+        bar.style.left = left + '%';
+        bar.style.width = width + '%';
+      } else {
+        bar.style.left = '70%';
+        bar.style.width = '15%';
+        bar.style.opacity = '0.4';
+      }
+
+      track.appendChild(bar);
+      row.appendChild(label);
+      row.appendChild(track);
+      container.appendChild(row);
+    });
+  }
+
+  // T11: 키보드 단축키
+  function initShortcuts() {
+    const help = document.getElementById('shortcut-help');
+    help.innerHTML =
+      '<h3>⌨️ 키보드 단축키</h3>' +
+      '<ul class="shortcut-list">' +
+        '<li><span>다크/라이트 모드 토글</span><span class="shortcut-key">Alt+D</span></li>' +
+        '<li><span>로그 클리어</span><span class="shortcut-key">Alt+C</span></li>' +
+        '<li><span>메모 입력창 포커스</span><span class="shortcut-key">Alt+M</span></li>' +
+        '<li><span>작업 입력창 포커스</span><span class="shortcut-key">Alt+T</span></li>' +
+        '<li><span>도움말 토글</span><span class="shortcut-key">?</span></li>' +
+      '</ul>' +
+      '<button id="shortcut-close">닫기</button>';
+
+    document.getElementById('shortcut-close').addEventListener('click', function() {
+      help.style.display = 'none';
+    });
+    document.getElementById('shortcut-help-btn').addEventListener('click', function() {
+      help.style.display = help.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === '?' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+        help.style.display = help.style.display === 'none' ? 'block' : 'none';
+        return;
+      }
+      if (!e.altKey) return;
+      switch (e.key.toLowerCase()) {
+        case 'd':
+          e.preventDefault();
+          document.getElementById('theme-toggle').click();
+          break;
+        case 'c':
+          e.preventDefault();
+          document.getElementById('log-clear').click();
+          break;
+        case 'm':
+          e.preventDefault();
+          const memo = document.getElementById('memo-input');
+          if (memo) memo.focus();
+          break;
+        case 't':
+          e.preventDefault();
+          const taskIn = document.getElementById('task-input');
+          if (taskIn) taskIn.focus();
+          break;
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    renderAgentCards();
+    renderTaskList();
+    renderLogs();
+    renderStrategies();
+    patchAgentCardsWithBadges();
+    renderTopology();
+    renderTimeline();
+    initInteractions();
+    initThemeToggle();
+    initShortcuts();
+  });
+</script>
+
+</body>
+</html>

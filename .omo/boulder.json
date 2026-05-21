@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "active_work_id": "dashboard-01e0d15e",
+  "works": {
+    "dashboard-01e0d15e": {
+      "work_id": "dashboard-01e0d15e",
+      "active_plan": "/Users/beomjun/Desktop/20260521-workshop/.omo/plans/dashboard.md",
+      "plan_name": "dashboard",
+      "status": "completed",
+      "started_at": "2026-05-21T06:22:51.473Z",
+      "updated_at": "2026-05-21T06:50:48.462Z",
+      "session_ids": [
+        "ses_1b6e915affferhXKs4Z5k9YtsS"
+      ],
+      "session_origins": {
+        "ses_1b6e915affferhXKs4Z5k9YtsS": "direct"
+      },
+      "agent": "atlas",
+      "task_sessions": {
+        "final-wave:f1": {
+          "task_key": "final-wave:f1",
+          "task_label": "F1",
+          "task_title": "**계획 준수 감사**",
+          "session_id": "ses_1b6bd93abffelBg9J1l76QUSYw",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-high",
+          "started_at": "2026-05-21T06:25:33.067Z",
+          "status": "completed",
+          "updated_at": "2026-05-21T06:50:06.648Z",
+          "ended_at": "2026-05-21T06:50:06.648Z",
+          "elapsed_ms": 1473581
+        },
+        "todo:1": {
+          "task_key": "todo:1",
+          "task_label": "1",
+          "task_title": "`<style>` 내 `/* === DESIGN TOKENS (T1에서 채움) === */` 아래에 `:root` CSS 변수",
+          "session_id": "ses_1b6c8c127ffels2rGkzh97PUBm",
+          "agent": "Sisyphus-Junior",
+          "category": "quick",
+          "updated_at": "2026-05-21T06:27:57.243Z",
+          "started_at": "2026-05-21T06:27:57.243Z",
+          "status": "running"
+        },
+        "final-wave:f3": {
+          "task_key": "final-wave:f3",
+          "task_label": "F3",
+          "task_title": "실제 QA — Playwright로 `file://index.html` 전체 시나리오 13개 실행",
+          "session_id": "ses_1b6bd93abffelBg9J1l76QUSYw",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-high",
+          "updated_at": "2026-05-21T06:50:13.513Z",
+          "started_at": "2026-05-21T06:48:23.593Z",
+          "status": "completed",
+          "ended_at": "2026-05-21T06:50:13.513Z",
+          "elapsed_ms": 109920
+        }
+      },
+      "ended_at": "2026-05-21T06:50:48.462Z",
+      "elapsed_ms": 1676989
+    }
+  },
+  "active_plan": "/Users/beomjun/Desktop/20260521-workshop/.omo/plans/dashboard.md",
+  "started_at": "2026-05-21T06:22:51.473Z",
+  "status": "completed",
+  "updated_at": "2026-05-21T06:50:48.462Z",
+  "session_ids": [
+    "ses_1b6e915affferhXKs4Z5k9YtsS"
+  ],
+  "session_origins": {
+    "ses_1b6e915affferhXKs4Z5k9YtsS": "direct"
+  },
+  "plan_name": "dashboard",
+  "task_sessions": {
+    "final-wave:f1": {
+      "task_key": "final-wave:f1",
+      "task_label": "F1",
+      "task_title": "**계획 준수 감사**",
+      "session_id": "ses_1b6bd93abffelBg9J1l76QUSYw",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-high",
+      "started_at": "2026-05-21T06:25:33.067Z",
+      "status": "completed",
+      "updated_at": "2026-05-21T06:50:06.648Z",
+      "ended_at": "2026-05-21T06:50:06.648Z",
+      "elapsed_ms": 1473581
+    },
+    "todo:1": {
+      "task_key": "todo:1",
+      "task_label": "1",
+      "task_title": "`<style>` 내 `/* === DESIGN TOKENS (T1에서 채움) === */` 아래에 `:root` CSS 변수",
+      "session_id": "ses_1b6c8c127ffels2rGkzh97PUBm",
+      "agent": "Sisyphus-Junior",
+      "category": "quick",
+      "updated_at": "2026-05-21T06:27:57.243Z",
+      "started_at": "2026-05-21T06:27:57.243Z",
+      "status": "running"
+    },
+    "final-wave:f3": {
+      "task_key": "final-wave:f3",
+      "task_label": "F3",
+      "task_title": "실제 QA — Playwright로 `file://index.html` 전체 시나리오 13개 실행",
+      "session_id": "ses_1b6bd93abffelBg9J1l76QUSYw",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-high",
+      "updated_at": "2026-05-21T06:50:13.513Z",
+      "started_at": "2026-05-21T06:48:23.593Z",
+      "status": "completed",
+      "ended_at": "2026-05-21T06:50:13.513Z",
+      "elapsed_ms": 109920
+    }
+  },
+  "agent": "atlas",
+  "ended_at": "2026-05-21T06:50:48.462Z",
+  "elapsed_ms": 1676989
+}
